@@ -74,8 +74,6 @@ export interface FlexibilityExercise {
   poses: number;
 }
 
-
-
 export type CategorizedExercise = CardioExercise | StrengthExercise | FlexibilityExercise;
 
 export interface Membership {
@@ -93,3 +91,89 @@ export interface UserProfile {
 
 export type FullUser = UserProfile & Membership;
 
+
+// ============================================================
+// Sprint 2 — Contratos de comportamiento con interfaces
+// ============================================================
+
+export interface Person {
+  name: string;
+  age: number;
+  email: string;
+}
+
+export interface BaseSessionExercise {
+  name: string;
+  duration: number;
+  completed: boolean;
+}
+
+export interface CardioSessionExercise extends BaseSessionExercise {
+  category: "cardio";
+  caloriesBurned: number;
+}
+
+export interface StrengthSessionExercise extends BaseSessionExercise {
+  category: "strength";
+  weightLifted: number;
+}
+
+export interface FlexibilitySessionExercise extends BaseSessionExercise {
+  category: "flexibility";
+  comments?: string;
+}
+
+export type SessionExercise =
+  | CardioSessionExercise
+  | StrengthSessionExercise
+  | FlexibilitySessionExercise;
+
+export interface DaySession {
+  day: DaysOfWeek;
+  exercises: SessionExercise[];
+  comment?: string;
+}
+
+export interface Routine {
+  name: string;
+  startDate: string;
+  sessions: DaySession[];
+}
+
+export interface FitTrackerUser extends Person {
+  level: ExperienceLevel;
+  routine?: Routine;
+}
+
+export interface Instructor extends Person {
+  assignedUsers: FitTrackerUser[];
+}
+
+export interface WeeklyLoad {
+  totalMinutes: number;
+  totalCalories: number;
+  cardioMinutes: number;
+  strengthMinutes: number;
+  flexibilityMinutes: number;
+  trainedDays: number;
+}
+
+export type CalculateWeeklyLoadFn = (routine: Routine) => WeeklyLoad;
+export type GetRestRecommendationFn = (load: WeeklyLoad) => string;
+export type FindHighestCalorieDayFn = (routine: Routine) => DaySession | undefined;
+export type GetPendingExercisesFn = (routine: Routine) => SessionExercise[];
+export type MarkExerciseCompletedFn = (
+  routine: Routine,
+  day: DaysOfWeek,
+  exerciseIndex: number
+) => Routine;
+export type AddCommentToSessionFn = (
+  routine: Routine,
+  day: DaysOfWeek,
+  comment: string
+) => Routine;
+export type AddExerciseToRoutineFn = (
+  routine: Routine,
+  day: DaysOfWeek,
+  exercise: SessionExercise
+) => Routine;

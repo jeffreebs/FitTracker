@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import './App.css'
-import type { ExperienceLevel, User, Exercise, DaysOfWeek, RoutineEntry, WeeklyRoutine, CategorizedExercise, ExerciseCategory, CardioExercise, StrengthExercise, FlexibilityExercise, Membership } from './domain/types'
+import type { ExperienceLevel, User, Exercise, DaysOfWeek, RoutineEntry, WeeklyRoutine, CategorizedExercise, ExerciseCategory, CardioExercise, StrengthExercise, FlexibilityExercise, Membership, Routine, SessionExercise, Instructor } from './domain/types'
 import { calculateTotalCalories, calculateAverageCaloriesPerTrainedDay, formatDuration, calculatePace } from './stats/calculations'
 import { calculateComparisonSummary } from './stats/summary'
 import { describeExercise } from './stats/catalog'
+import {calculateWeeklyLoad,getRestRecommendation,findHighestCalorieDay,getPendingExercises,markExerciseCompleted,addCommentToSession,addExerciseToRoutine,
+} from './stats/routine'
+
 
 function App() {
 
@@ -62,6 +65,59 @@ function App() {
   const [draftDay, setDraftDay] = useState<DaysOfWeek>("monday");
   const [routineEntries, setRoutineEntries] = useState<RoutineEntry[]>([]);
 
+    // ---- Sprint 2: mi rutina semanal ----
+  const [myRoutine, setMyRoutine] = useState<Routine>({
+    name: "Mi rutina semanal",
+    startDate: new Date().toISOString().slice(0, 10),
+    sessions: [],
+  });
+
+  const [routineDay, setRoutineDay] = useState<DaysOfWeek>("monday");
+  const [selectedCatalogExerciseId, setSelectedCatalogExerciseId] = useState<string>("");
+  const [sessionComment, setSessionComment] = useState<string>("");
+  const [commentDay, setCommentDay] = useState<DaysOfWeek>("monday");
+
+  const exampleInstructor: Instructor = {
+    name: "Sofía Ramírez",
+    age: 35,
+    email: "sofia.ramirez@fittracker.com",
+    assignedUsers: [
+      {
+        name: "Ana García",
+        age: 27,
+        email: "ana.garcia@example.com",
+        level: "intermediate",
+        routine: {
+          name: "Full Body Plan",
+          startDate: "2026-08-24",
+          sessions: [
+            {
+              day: "monday",
+              exercises: [
+                { category: "cardio", name: "Cycling", duration: 40, completed: true, caloriesBurned: 350 },
+                { category: "strength", name: "Squats", duration: 30, completed: true, weightLifted: 60 },
+              ],
+            },
+            {
+              day: "wednesday",
+              exercises: [
+                { category: "flexibility", name: "Stretching", duration: 20, completed: true, comments: "Relajante" },
+                { category: "strength", name: "Deadlift", duration: 40, completed: true, weightLifted: 70 },
+              ],
+            },
+            {
+              day: "friday",
+              exercises: [
+                { category: "cardio", name: "Running", duration: 50, completed: true, caloriesBurned: 500 },
+              ],
+              comment: "Buena semana en general",
+            },
+          ],
+        },
+      },
+    ],
+  };
+
   const currentRoutine: WeeklyRoutine = {
     name: "Mi rutina semanal",
     entries: routineEntries,
@@ -96,6 +152,57 @@ function App() {
       setDraftFlexibility({ category: "flexibility", id: "", name: "", duration: 0, caloriesPerMinute: 0, poses: 0 });
     }
   };
+
+  const handleAddToMyRoutine = (): void => {
+    const source = catalogExercises.find((ex) => ex.id === selectedCatalogExerciseId);
+    if (!source) return;
+
+    let sessionExercise: SessionExercise;
+
+    if (source.category === "cardio") {
+      sessionExercise = {
+        category: "cardio",
+        name: source.name,
+        duration: source.duration,
+        completed: false,
+        caloriesBurned: source.duration * source.caloriesPerMinute,
+      };
+    } else if (source.category === "strength") {
+      sessionExercise = {
+        category: "strength",
+        name: source.name,
+        duration: source.duration,
+        completed: false,
+        weightLifted: source.weightKg,
+      };
+    } else {
+      sessionExercise = {
+        category: "flexibility",
+        name: source.name,
+        duration: source.duration,
+        completed: false,
+      };
+    }
+
+
+    setMyRoutine((prev) => addExerciseToRoutine(prev, routineDay, sessionExercise));
+  };
+
+  const handleToggleCompleted = (day: DaysOfWeek, index: number): void => {
+    setMyRoutine((prev) => markExerciseCompleted(prev, day, index));
+  };
+
+  const handleAddSessionComment = (): void => {
+    if (!sessionComment.trim()) return;
+    setMyRoutine((prev) => addCommentToSession(prev, commentDay, sessionComment));
+    setSessionComment("");
+  };
+
+ 
+  const myWeeklyLoad = calculateWeeklyLoad(myRoutine);
+  const myRecommendation = getRestRecommendation(myWeeklyLoad);
+  const highestCalorieDay = findHighestCalorieDay(myRoutine);
+  const pendingExercises = getPendingExercises(myRoutine);
 
   const totalCalories = calculateTotalCalories(currentRoutine);
   const averageCalories = calculateAverageCaloriesPerTrainedDay(currentRoutine);
@@ -454,6 +561,129 @@ function App() {
             </p>
           </div>
         )}
+      </section>
+            <section>
+        <h2>Construir rutina semanal (Sprint 2)</h2>
+        <div>
+          <label>Ejercicio del catálogo</label>
+          <select
+            value={selectedCatalogExerciseId}
+            onChange={(e) => setSelectedCatalogExerciseId(e.target.value)}
+          >
+            <option value="">-- Elegí un ejercicio --</option>
+            {catalogExercises.map((ex) => (
+              <option key={ex.id} value={ex.id}>
+                {ex.name} ({ex.category})
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label>Día</label>
+          <select value={routineDay} onChange={(e) => setRoutineDay(e.target.value as DaysOfWeek)}>
+            <option value="monday">Lunes</option>
+            <option value="tuesday">Martes</option>
+            <option value="wednesday">Miércoles</option>
+            <option value="thursday">Jueves</option>
+            <option value="friday">Viernes</option>
+            <option value="saturday">Sábado</option>
+            <option value="sunday">Domingo</option>
+          </select>
+        </div>
+        <button type="button" onClick={handleAddToMyRoutine}>
+          Agregar a mi rutina
+        </button>
+
+        <div>
+          <label>Comentario para un día</label>
+          <select value={commentDay} onChange={(e) => setCommentDay(e.target.value as DaysOfWeek)}>
+            <option value="monday">Lunes</option>
+            <option value="tuesday">Martes</option>
+            <option value="wednesday">Miércoles</option>
+            <option value="thursday">Jueves</option>
+            <option value="friday">Viernes</option>
+            <option value="saturday">Sábado</option>
+            <option value="sunday">Domingo</option>
+          </select>
+          <input
+            type="text"
+            placeholder="Comentario del día"
+            value={sessionComment}
+            onChange={(e) => setSessionComment(e.target.value)}
+          />
+          <button type="button" onClick={handleAddSessionComment}>
+            Guardar comentario
+          </button>
+        </div>
+      </section>
+
+      <section>
+        <h2>👤 Mi rutina: {myRoutine.name}</h2>
+        {myRoutine.sessions.length === 0 && <p>Todavía no agregaste ejercicios.</p>}
+        {myRoutine.sessions.map((session) => (
+          <div key={session.day}>
+            <h3>{session.day}</h3>
+            <ul>
+              {session.exercises.map((exercise, index) => (
+                <li key={index}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={exercise.completed}
+                      onChange={() => handleToggleCompleted(session.day, index)}
+                    />
+                    {exercise.completed ? "✅" : "❌"} {exercise.name} [{exercise.category}], {exercise.duration} min
+                    {exercise.category === "cardio" && ` | ${exercise.caloriesBurned} kcal quemadas`}
+                    {exercise.category === "strength" && ` | ${exercise.weightLifted}kg levantados`}
+                    {exercise.category === "flexibility" && exercise.comments && ` | "${exercise.comments}"`}
+                  </label>
+                </li>
+              ))}
+            </ul>
+            {session.comment && <p>💬 "{session.comment}"</p>}
+          </div>
+        ))}
+      </section>
+
+      <section>
+        <h2>📊 Carga semanal</h2>
+        <p>{myWeeklyLoad.totalMinutes} min | {myWeeklyLoad.totalCalories} kcal</p>
+        <p>
+          🏃 Cardio: {myWeeklyLoad.cardioMinutes} min &nbsp;
+          💪 Fuerza: {myWeeklyLoad.strengthMinutes} min &nbsp;
+          🧘 Flexibilidad: {myWeeklyLoad.flexibilityMinutes} min
+        </p>
+        <p>⚠️ {myRecommendation}</p>
+
+        {highestCalorieDay && (
+          <p>Día de mayor gasto calórico: {highestCalorieDay.day}</p>
+        )}
+
+        <h3>Ejercicios pendientes ({pendingExercises.length})</h3>
+        <ul>
+          {pendingExercises.map((ex, i) => (
+            <li key={i}>{ex.name} [{ex.category}]</li>
+          ))}
+        </ul>
+      </section>
+
+      <section>
+        <h2>👨‍🏫 Instructor: {exampleInstructor.name}</h2>
+        {exampleInstructor.assignedUsers.map((user) => {
+          const userLoad = user.routine
+            ? calculateWeeklyLoad(user.routine)
+            : { totalMinutes: 0, totalCalories: 0, trainedDays: 0, cardioMinutes: 0, strengthMinutes: 0, flexibilityMinutes: 0 };
+
+          return (
+            <div key={user.email}>
+              <p>{user.name} ({user.level})</p>
+              <p>Rutina: {user.routine?.name ?? "Sin rutina asignada"}</p>
+              <p>
+                Semana: {userLoad.trainedDays} días | {userLoad.totalMinutes} min | {userLoad.totalCalories} kcal
+              </p>
+            </div>
+          );
+        })}
       </section>
     </div>
   )

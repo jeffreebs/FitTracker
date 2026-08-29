@@ -1,101 +1,60 @@
+# FitTracker
 
-# FitTracker — Sprint 0
+Plataforma en desarrollo para el registro y análisis de entrenamientos. Este documento describe el proyecto completo tal como está hoy, resultado de tres entregas (Sprint 0, Sprint 1 y Sprint 2).
 
-Plataforma en desarrollo para el registro y análisis de entrenamientos. Este Sprint 0 implementa la base del modelo de dominio, el cálculo de estadísticas y una primera versión funcional de la interfaz en React.
+## Funcionalidades
 
-## Funcionalidades implementadas
+### Perfil de usuario
 
-- Modelado de datos del dominio: `Exercise`, `RoutineEntry`, `WeeklyRoutine`, `User`.
-- Registro de perfil de usuario desde la UI (nombre, edad, nivel de experiencia).
-- Registro de ejercicios desde la UI, con día de la semana y distancia opcional.
-- Cálculo de calorías por ejercicio, ritmo (pace), calorías totales y promedio por día entrenado.
-- Formateo legible de duraciones.
-- Resumen comparativo (mayor duración, más calorías quemadas, porcentaje del total).
-- Bonus: cálculo del día con más calorías quemadas y alias de tipo `KcalPerMinute`.
+- Registro de nombre, edad y nivel de experiencia (`beginner`, `intermediate`, `advanced`) desde la UI.
+- Plan de membresía (`basic`, `premium`, `elite`).
 
-## Requisitos previos
+### Registro simple de ejercicios
 
-- Node.js instalado (v18 o superior recomendado).
-- npm (viene incluido con Node.js).
+- Registro de un ejercicio por día de la semana, con nombre, duración, calorías por minuto y distancia opcional.
+- Cálculo de calorías por ejercicio, ritmo (pace) cuando hay distancia, calorías totales de la rutina y promedio de calorías por día entrenado.
+- Formateo legible de duraciones (por ejemplo, "1h 30min" en vez de "90min").
+- Resumen comparativo: ejercicio de mayor duración y ejercicio con más calorías quemadas, con el porcentaje que representa del total.
+- Bonus: cálculo del día con más calorías quemadas (`findDayWithMostCalories`), y alias de tipo `KcalPerMinute` para no repetir `number` en cada campo de calorías.
 
-## Instalación
+### Catálogo de ejercicios por categoría
 
-Cloná el repositorio y entrá a la carpeta del proyecto:
-
-```bash
-git clone <URL-del-repositorio>
-cd FitTracker
-```
-
-Instalá las dependencias:
-
-```bash
-npm install
-```
-
-## Ejecución en desarrollo
-
-```bash
-npm run dev
-```
-
-Esto levanta la aplicación en modo desarrollo. Por defecto queda disponible en `http://localhost:5173/` (o el puerto que indique la terminal).
-
-## Verificación de tipos
-
-El proyecto está configurado con `strict: true`. Para comprobar que compila sin errores de tipos:
-
-```bash
-npx tsc --noEmit
-```
-
-## Estructura del proyecto
-
-```
-src/
-├── domain/
-│   └── types.ts          # Tipos y modelo de dominio
-├── stats/
-│   ├── calculations.ts   # Funciones de cálculo (calorías, ritmo, duración)
-│   └── summary.ts        # Resumen comparativo y estadísticas agregadas
-└── App.tsx                # Interfaz principal (formulario y visualización)
-```
-
-## Notas
-
-- No hay backend: todos los datos se manejan en memoria en el frontend. Al recargar la página, el estado se reinicia.
-- No se usa `any` en ningún punto del código; todos los parámetros de función están tipados explícitamente.
-
-Sprint 0 completo - Pull Request para revisión.
-```
-
----
-
-## 2. README NUEVO (Sprint 1 — este es el que va en el repo)
-
-```markdown
-# FitTracker — Sprint 1
-
-Plataforma en desarrollo para el registro y análisis de entrenamientos. En este Sprint 1 se agregó un modelo de ejercicios por categoría (cardio, fuerza, flexibilidad) usando tipos discriminados, un catálogo para verlos agrupados, y se completó el perfil de usuario con datos de membresía.
-
-## Funcionalidades del Sprint 1
-
-- Tipos discriminados por categoría: `CardioExercise`, `StrengthExercise`, `FlexibilityExercise`, unidos en `CategorizedExercise` mediante el campo `category`.
-- Formulario para agregar ejercicios al catálogo, que cambia según la categoría elegida:
-  - Cardio: duración, cal/min, distancia, ritmo y zona de frecuencia cardíaca.
-  - Fuerza: duración, cal/min, series, repeticiones y peso.
-  - Flexibilidad: duración, cal/min y cantidad de poses.
-- `describeExercise` en `stats/catalog.ts`: arma la descripción de cada ejercicio con un `switch` sobre la categoría.
+- Tipos discriminados por categoría (`CardioExercise`, `StrengthExercise`, `FlexibilityExercise`), unidos en `CategorizedExercise` mediante el campo `category`.
+- Formulario que cambia según la categoría elegida:
+  - **Cardio**: duración, calorías por minuto, distancia (km), ritmo (calculado automáticamente) y zona de frecuencia cardíaca (baja, moderada, alta).
+  - **Fuerza**: duración, calorías por minuto, series, repeticiones por serie y peso levantado (kg).
+  - **Flexibilidad**: duración, calorías por minuto y número de poses.
+- `describeExercise`: arma una descripción legible de cada ejercicio del catálogo con un `switch` exhaustivo sobre la categoría.
 - El catálogo se muestra agrupado por categoría, con el total de ejercicios, minutos y calorías de cada grupo.
-- Perfil de usuario con membresía: se agregó el plan (`basic`, `premium`, `elite`) además de nombre, edad y nivel.
 
-## Lo que ya venía del Sprint 0
+### Construcción de rutina semanal (Sprint 2)
 
-- Rutina semanal (`WeeklyRoutine`) con ejercicios por día.
-- Cálculo de calorías, ritmo (pace), calorías totales y promedio por día entrenado.
-- Formato legible de duraciones.
-- Resumen comparativo: ejercicio de mayor duración y el que más calorías quemó, con porcentaje del total.
-- Bonus: día con más calorías quemadas (`findDayWithMostCalories`) y el alias `KcalPerMinute`.
+- Se elige un ejercicio del catálogo y un día de la semana, y se arma una sesión con ese ejercicio.
+- Cada ejercicio dentro de una sesión tiene un estado `completed`, que se puede alternar desde la UI.
+- Cada día puede tener un comentario general sobre esa sesión.
+- No todos los días de la semana necesitan tener sesión.
+
+### Carga semanal y recomendaciones
+
+- `calculateWeeklyLoad`: minutos y calorías totales de la rutina semanal, desglosados por categoría (cardio, fuerza, flexibilidad).
+- `getRestRecommendation`: recomendación automática según la carga — avisa si se entrena más de 5 días o más de 300 minutos por semana, y también si se entrena menos de 3 días o menos de 150 minutos.
+- Bonus: `findHighestCalorieDay` (día de mayor gasto calórico de la semana) y `getPendingExercises` (lista de todos los ejercicios no completados de la rutina).
+
+### Vista del instructor
+
+- Un instructor tiene una lista de usuarios asignados.
+- Por cada usuario se muestra su nombre, nivel, la rutina asignada y el resumen de su semana (días entrenados, minutos totales, calorías totales), calculado con la misma función `calculateWeeklyLoad`.
+
+## Modelo de datos
+
+El dominio está modelado con `interface` para todas las entidades, y `type` solo para uniones de literales y firmas de función:
+
+- `Person` es la base compartida por cualquier persona del sistema (nombre, edad, email). `FitTrackerUser` e `Instructor` la extienden con `extends`: el usuario suma nivel de experiencia y rutina asignada (opcional); el instructor suma la lista de usuarios que supervisa.
+- Los ejercicios dentro de una sesión (`SessionExercise`) son una unión discriminada por categoría, igual patrón que `CategorizedExercise` del catálogo: cardio guarda calorías quemadas, fuerza guarda peso levantado, flexibilidad guarda un comentario opcional. Todos comparten nombre, duración y estado `completed`.
+- Una `DaySession` agrupa los ejercicios de un día y puede tener un comentario general. Una `Routine` agrupa las sesiones bajo un nombre y una fecha de inicio.
+- Las funciones de cálculo (`calculateWeeklyLoad`, `getRestRecommendation`, `findHighestCalorieDay`, `getPendingExercises`) tienen su firma definida como `type` en `domain/types.ts` antes de implementarse en `stats/routine.ts`.
+- Las funciones que modifican una rutina (`markExerciseCompleted`, `addCommentToSession`, `addExerciseToRoutine`) son inmutables: construyen copias nuevas con `map()` y spread, nunca modifican el objeto original.
+- No se usa `any` en ningún punto del código; todos los parámetros de función están tipados explícitamente.
 
 ## Requisitos previos
 
@@ -131,18 +90,23 @@ npx tsc --noEmit
 ```
 src/
 ├── domain/
-│   └── types.ts          # Modelo de dominio, incluye los tipos discriminados por categoría
+│   └── types.ts          # Todo el modelo de dominio: catálogo, registro simple, y los contratos de rutina/usuario/instructor
 ├── stats/
 │   ├── calculations.ts   # Cálculo de calorías, ritmo y duración
 │   ├── catalog.ts        # describeExercise, descripción según categoría
-│   └── summary.ts        # Resumen comparativo
-└── App.tsx                # Perfil, registro de ejercicios, catálogo y estadísticas
+│   ├── summary.ts        # Resumen comparativo del registro simple
+│   └── routine.ts        # Carga semanal, recomendación de descanso y actualizaciones inmutables de la rutina
+└── App.tsx                # Perfil, catálogo, registro simple, construcción de rutina, carga semanal y vista de instructor
 ```
 
 ## Notas
 
-- No hay backend, todo se maneja en memoria en el frontend. Al recargar la página se pierde el estado.
-- No hay ningún `any` en el código, todos los parámetros están tipados.
+- No hay backend: todos los datos se manejan en memoria en el frontend. Al recargar la página, el estado se reinicia.
+- El instructor y su usuario supervisado se muestran con datos de ejemplo fijos en el código, ya que todavía no hay un sistema de login o registro multiusuario (queda para una entrega futura).
+- No se usa `any` en ningún punto del código; todos los parámetros de función están tipados explícitamente.
 
-Sprint 1 completo - Pull Request para revisión.
-```
+## Historial de entregas
+
+- **Sprint 0**: modelo de dominio base, registro de perfil y de ejercicios desde la UI, cálculo de calorías/ritmo/promedios, formateo de duraciones, resumen comparativo, día con más calorías quemadas.
+- **Sprint 1**: catálogo de ejercicios por categoría con tipos discriminados, formulario dinámico por categoría, catálogo agrupado con totales, perfil de usuario con membresía.
+- **Sprint 2**: contratos de comportamiento con interfaces (`Person`, `FitTrackerUser`, `Instructor`), construcción de rutina semanal por sesiones, ejercicios completados/pendientes, comentarios por día, carga semanal, recomendación de descanso, vista del instructor, día de mayor gasto calórico y lista de pendientes.
