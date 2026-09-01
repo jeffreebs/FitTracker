@@ -104,23 +104,23 @@ export interface Person {
 
 export interface BaseSessionExercise {
   name: string;
-  duration: number;
+  duration: number; // minutos
   completed: boolean;
+  caloriesBurned: number; // ahora es común a las 3 categorías, no solo cardio
 }
 
 export interface CardioSessionExercise extends BaseSessionExercise {
   category: "cardio";
-  caloriesBurned: number;
 }
 
 export interface StrengthSessionExercise extends BaseSessionExercise {
   category: "strength";
-  weightLifted: number;
+  weightLifted: number; // kg
 }
 
 export interface FlexibilitySessionExercise extends BaseSessionExercise {
   category: "flexibility";
-  comments?: string;
+  comments?: string; // opcional: no siempre hay comentario del usuario
 }
 
 export type SessionExercise =

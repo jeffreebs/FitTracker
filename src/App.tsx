@@ -95,14 +95,14 @@ function App() {
               day: "monday",
               exercises: [
                 { category: "cardio", name: "Cycling", duration: 40, completed: true, caloriesBurned: 350 },
-                { category: "strength", name: "Squats", duration: 30, completed: true, weightLifted: 60 },
+                { category: "strength", name: "Squats", duration: 30, completed: true, weightLifted: 60, caloriesBurned: 210 },
               ],
             },
             {
               day: "wednesday",
               exercises: [
-                { category: "flexibility", name: "Stretching", duration: 20, completed: true, comments: "Relajante" },
-                { category: "strength", name: "Deadlift", duration: 40, completed: true, weightLifted: 70 },
+                { category: "flexibility", name: "Stretching", duration: 20, completed: true, comments: "Relajante", caloriesBurned: 60 },
+                { category: "strength", name: "Deadlift", duration: 40, completed: true, weightLifted: 70, caloriesBurned: 320 },
               ],
             },
             {
@@ -167,12 +167,13 @@ function App() {
         completed: false,
         caloriesBurned: source.duration * source.caloriesPerMinute,
       };
-    } else if (source.category === "strength") {
+        } else if (source.category === "strength") {
       sessionExercise = {
         category: "strength",
         name: source.name,
         duration: source.duration,
         completed: false,
+        caloriesBurned: source.duration * source.caloriesPerMinute,
         weightLifted: source.weightKg,
       };
     } else {
@@ -181,6 +182,7 @@ function App() {
         name: source.name,
         duration: source.duration,
         completed: false,
+        caloriesBurned: source.duration * source.caloriesPerMinute,
       };
     }
 

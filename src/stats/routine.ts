@@ -23,10 +23,10 @@ export const calculateWeeklyLoad: CalculateWeeklyLoadFn = (routine) => {
   for (const session of routine.sessions) {
     for (const exercise of session.exercises) {
       totalMinutes += exercise.duration;
+      totalCalories += exercise.caloriesBurned; // ahora es común a las 3 categorías
 
       if (exercise.category === "cardio") {
         cardioMinutes += exercise.duration;
-        totalCalories += exercise.caloriesBurned;
       }
       if (exercise.category === "strength") {
         strengthMinutes += exercise.duration;
@@ -66,7 +66,7 @@ export const findHighestCalorieDay: FindHighestCalorieDayFn = (routine) => {
 
   for (const session of routine.sessions) {
     const sessionCalories = session.exercises.reduce(
-      (sum, ex) => sum + (ex.category === "cardio" ? ex.caloriesBurned : 0),
+      (sum, ex) => sum + ex.caloriesBurned,
       0
     );
     if (sessionCalories > bestCalories) {
