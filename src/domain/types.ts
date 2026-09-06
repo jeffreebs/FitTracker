@@ -177,3 +177,58 @@ export type AddExerciseToRoutineFn = (
   day: DaysOfWeek,
   exercise: SessionExercise
 ) => Routine;
+
+
+export type WorkoutStatus = "pending" | "completed" | "skipped";
+
+
+export type SearchStatus = "idle" | "loading" | "success" | "error";
+
+
+export interface RawApiExercise {
+  name: string;
+  type: string;      
+  muscle: string;
+  equipment: string;
+  difficulty: string;
+  instructions: string;
+}
+
+export interface ApiValidationResult {
+  valid: boolean;
+  exercise?: CategorizedExercise;
+  invalidName?: string;
+  invalidReason?: string;
+}
+
+// ---- Reporte unificado ----
+export interface CategoryReport {
+  category: ExerciseCategory;
+  count: number;
+  exercises: CategorizedExercise[];
+}
+
+export interface UnifiedReport {
+  categories: CategoryReport[];
+  totalExercises: number;
+  totalMinutes: number;
+}
+
+
+export type IsCardioExerciseFn = (exercise: CategorizedExercise) => exercise is CardioExercise;
+export type IsStrengthExerciseFn = (exercise: CategorizedExercise) => exercise is StrengthExercise;
+export type IsFlexibilityExerciseFn = (exercise: CategorizedExercise) => exercise is FlexibilityExercise;
+
+export type IsRawApiExerciseFn = (value: unknown) => value is RawApiExercise;
+
+
+export type ConvertApiExerciseFn = (raw: RawApiExercise) => CategorizedExercise;
+
+
+export type ValidateApiExerciseFn = (value: unknown) => ApiValidationResult;
+
+
+export type FetchExercisesByMuscleFn = (muscle: string) => Promise<unknown[]>;
+
+
+export type GenerateUnifiedReportFn = (exercises: CategorizedExercise[]) => UnifiedReport;
