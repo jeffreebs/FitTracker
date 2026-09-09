@@ -4,13 +4,12 @@ import type { ExperienceLevel, User, Exercise, DaysOfWeek, RoutineEntry, WeeklyR
 import { calculateTotalCalories, calculateAverageCaloriesPerTrainedDay, formatDuration, calculatePace } from './stats/calculations'
 import { calculateComparisonSummary } from './stats/summary'
 import { describeExercise } from './stats/catalog'
-import {calculateWeeklyLoad,getRestRecommendation,findHighestCalorieDay,getPendingExercises,markExerciseCompleted,addCommentToSession,addExerciseToRoutine,
+import {calculateWeeklyLoad,getRestRecommendation,findHighestCalorieDay,getPendingExercises,setExerciseStatus,addCommentToSession,addExerciseToRoutine,
 } from './stats/routine'
 
-import type { SearchStatus } from './domain/types'
-import { fetchExercisesByMuscle } from './api/exerciseApi'
-import { validateApiExercise } from './validation/exerciseValidation'
+import type { WorkoutStatus } from './domain/types'
 import { generateUnifiedReport } from './stats/report'
+import ExerciseSearch from './components/ExerciseSearch'
 
 function App() {
 
@@ -98,21 +97,21 @@ function App() {
             {
               day: "monday",
               exercises: [
-                { category: "cardio", name: "Cycling", duration: 40, completed: true, caloriesBurned: 350 },
-                { category: "strength", name: "Squats", duration: 30, completed: true, weightLifted: 60, caloriesBurned: 210 },
+                { category: "cardio", name: "Cycling", duration: 40, status: "completed", caloriesBurned: 350 },
+                { category: "strength", name: "Squats", duration: 30, status: "completed", weightLifted: 60, caloriesBurned: 210 },
               ],
             },
             {
               day: "wednesday",
               exercises: [
-                { category: "flexibility", name: "Stretching", duration: 20, completed: true, comments: "Relajante", caloriesBurned: 60 },
-                { category: "strength", name: "Deadlift", duration: 40, completed: true, weightLifted: 70, caloriesBurned: 320 },
+                { category: "flexibility", name: "Stretching", duration: 20, status: "completed", comments: "Relajante", caloriesBurned: 60 },
+                { category: "strength", name: "Deadlift", duration: 40, status: "completed", weightLifted: 70, caloriesBurned: 320 },
               ],
             },
             {
               day: "friday",
               exercises: [
-                { category: "cardio", name: "Running", duration: 50, completed: true, caloriesBurned: 500 },
+                { category: "cardio", name: "Running", duration: 50, status: "completed", caloriesBurned: 500 },
               ],
               comment: "Buena semana en general",
             },
@@ -121,16 +120,6 @@ function App() {
       },
     ],
   };
-
-    // ---- Sprint 3: búsqueda en la API externa ----
-  const [muscleQuery, setMuscleQuery] = useState<string>("");
-  const [searchStatus, setSearchStatus] = useState<SearchStatus>("idle");
-  const [searchError, setSearchError] = useState<string | null>(null);
-  const [addedFromApi, setAddedFromApi] = useState<CategorizedExercise[]>([]);
-  const [invalidFromApi, setInvalidFromApi] = useState<{ name: string; reason: string }[]>([]);
-  const [apiAddedCount, setApiAddedCount] = useState<number>(0);
-
-
 
   const currentRoutine: WeeklyRoutine = {
     name: "Mi rutina semanal",
@@ -178,15 +167,15 @@ function App() {
         category: "cardio",
         name: source.name,
         duration: source.duration,
-        completed: false,
+        status: "pending",
         caloriesBurned: source.duration * source.caloriesPerMinute,
       };
-        } else if (source.category === "strength") {
+    } else if (source.category === "strength") {
       sessionExercise = {
         category: "strength",
         name: source.name,
         duration: source.duration,
-        completed: false,
+        status: "pending",
         caloriesBurned: source.duration * source.caloriesPerMinute,
         weightLifted: source.weightKg,
       };
@@ -195,17 +184,16 @@ function App() {
         category: "flexibility",
         name: source.name,
         duration: source.duration,
-        completed: false,
+        status: "pending",
         caloriesBurned: source.duration * source.caloriesPerMinute,
       };
     }
 
-
     setMyRoutine((prev) => addExerciseToRoutine(prev, routineDay, sessionExercise));
   };
 
-  const handleToggleCompleted = (day: DaysOfWeek, index: number): void => {
-    setMyRoutine((prev) => markExerciseCompleted(prev, day, index));
+  const handleSetExerciseStatus = (day: DaysOfWeek, index: number, status: WorkoutStatus): void => {
+    setMyRoutine((prev) => setExerciseStatus(prev, day, index, status));
   };
 
   const handleAddSessionComment = (): void => {
@@ -214,55 +202,6 @@ function App() {
     setSessionComment("");
   };
 
-    // ---- Sprint 3: handler de búsqueda en la API ----
-  const handleSearchExercises = async (): Promise<void> => {
-    if (!muscleQuery.trim()) return;
-
-    setSearchStatus("loading");
-    setSearchError(null);
-    setAddedFromApi([]);
-    setInvalidFromApi([]);
-
-    try {
-      const rawResults = await fetchExercisesByMuscle(muscleQuery);
-
-      const validExercises: CategorizedExercise[] = [];
-      const invalidExercises: { name: string; reason: string }[] = [];
-
-      for (const raw of rawResults) {
-        const result = validateApiExercise(raw);
-
-        if (result.valid && result.exercise) {
-          validExercises.push(result.exercise);
-        } else {
-          invalidExercises.push({
-            name: result.invalidName ?? "Ejercicio sin nombre",
-            reason: result.invalidReason ?? "Datos incompletos",
-          });
-        }
-      }
-
-      // Los válidos se agregan directo al catálogo local (Sprint 1).
-      // El catálogo no distingue "de dónde vino" un ejercicio, así que
-      // al agregarlos acá, automáticamente quedan disponibles para
-      // construir rutinas, verse en el catálogo agrupado, etc.
-      setCatalogExercises((prev) => [...prev, ...validExercises]);
-      setApiAddedCount((prev) => prev + validExercises.length);
-
-      setAddedFromApi(validExercises);
-      setInvalidFromApi(invalidExercises);
-      setSearchStatus("success");
-    } catch (error) {
-      setSearchStatus("error");
-      setSearchError(
-        error instanceof Error
-          ? error.message
-          : "No se pudo conectar con la fuente externa."
-      );
-    }
-  };
-
- 
   const myWeeklyLoad = calculateWeeklyLoad(myRoutine);
   const myRecommendation = getRestRecommendation(myWeeklyLoad);
   const highestCalorieDay = findHighestCalorieDay(myRoutine);
@@ -627,58 +566,13 @@ function App() {
           </div>
         )}
       </section>
-            <section>
-        <h2>🔍 Buscar ejercicios (Sprint 3)</h2>
-        <div>
-          <label>Grupo muscular</label>
-          <input
-            type="text"
-            placeholder="ej. back, chest, biceps"
-            value={muscleQuery}
-            onChange={(e) => setMuscleQuery(e.target.value)}
-          />
-          <button type="button" onClick={handleSearchExercises} disabled={searchStatus === "loading"}>
-            {searchStatus === "loading" ? "Buscando..." : "Buscar"}
-          </button>
-        </div>
 
-        {searchStatus === "error" && (
-          <p>⚠️ No se pudo conectar con la fuente externa: {searchError}. El catálogo local sigue funcionando normalmente.</p>
-        )}
+      <ExerciseSearch
+        totalCatalogCount={catalogExercises.length}
+        onAddExercise={(exercise) => setCatalogExercises((prev) => [...prev, exercise])}
+      />
 
-        {searchStatus === "success" && (
-          <div>
-            <h3>📊 Resultados de búsqueda, muscle: {muscleQuery}</h3>
-
-            <h4>✅ Agregados al catálogo ({addedFromApi.length})</h4>
-            <ul>
-              {addedFromApi.map((ex) => (
-                <li key={ex.id}>
-                  {ex.name}, {ex.category} | validado
-                </li>
-              ))}
-            </ul>
-
-            {invalidFromApi.length > 0 && (
-              <>
-                <h4>⚠️ Datos incompletos ({invalidFromApi.length})</h4>
-                <ul>
-                  {invalidFromApi.map((invalid, i) => (
-                    <li key={i}>
-                      {invalid.name}, {invalid.reason}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-
-            <p>
-              Catálogo local: {catalogExercises.length - apiAddedCount} ejercicios | Desde API: {apiAddedCount} ejercicios
-            </p>
-          </div>
-        )}
-      </section>
-            <section>
+      <section>
         <h2>Construir rutina semanal (Sprint 2)</h2>
         <div>
           <label>Ejercicio del catálogo</label>
@@ -742,17 +636,18 @@ function App() {
             <ul>
               {session.exercises.map((exercise, index) => (
                 <li key={index}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={exercise.completed}
-                      onChange={() => handleToggleCompleted(session.day, index)}
-                    />
-                    {exercise.completed ? "✅" : "❌"} {exercise.name} [{exercise.category}], {exercise.duration} min
-                    {exercise.category === "cardio" && ` | ${exercise.caloriesBurned} kcal quemadas`}
-                    {exercise.category === "strength" && ` | ${exercise.weightLifted}kg levantados`}
-                    {exercise.category === "flexibility" && exercise.comments && ` | "${exercise.comments}"`}
-                  </label>
+                  {exercise.status === "completed" ? "✅" : exercise.status === "skipped" ? "🚫" : "⏳"} {exercise.name} [{exercise.category}], {exercise.duration} min
+                  {exercise.category === "cardio" && ` | ${exercise.caloriesBurned} kcal quemadas`}
+                  {exercise.category === "strength" && ` | ${exercise.weightLifted}kg levantados`}
+                  {exercise.category === "flexibility" && exercise.comments && ` | "${exercise.comments}"`}
+                  <select
+                    value={exercise.status}
+                    onChange={(e) => handleSetExerciseStatus(session.day, index, e.target.value as WorkoutStatus)}
+                  >
+                    <option value="pending">Pendiente</option>
+                    <option value="completed">Completado</option>
+                    <option value="skipped">Saltado</option>
+                  </select>
                 </li>
               ))}
             </ul>
@@ -782,7 +677,8 @@ function App() {
           ))}
         </ul>
       </section>
-            <section>
+
+      <section>
         <h2>📊 Reporte por Tipo de Ejercicio</h2>
         {unifiedReport.categories.map((catReport) => (
           <div key={catReport.category}>

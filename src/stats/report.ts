@@ -1,7 +1,6 @@
 import type {
-  CategorizedExercise,
+
   CategoryReport,
-  UnifiedReport,
   GenerateUnifiedReportFn,
 } from "../domain/types";
 import { isCardioExercise, isStrengthExercise, isFlexibilityExercise } from "../validation/exerciseValidation";

@@ -105,8 +105,8 @@ export interface Person {
 export interface BaseSessionExercise {
   name: string;
   duration: number; // minutos
-  completed: boolean;
-  caloriesBurned: number; // ahora es común a las 3 categorías, no solo cardio
+  status: WorkoutStatus;
+  caloriesBurned: number;
 }
 
 export interface CardioSessionExercise extends BaseSessionExercise {
@@ -162,10 +162,11 @@ export type CalculateWeeklyLoadFn = (routine: Routine) => WeeklyLoad;
 export type GetRestRecommendationFn = (load: WeeklyLoad) => string;
 export type FindHighestCalorieDayFn = (routine: Routine) => DaySession | undefined;
 export type GetPendingExercisesFn = (routine: Routine) => SessionExercise[];
-export type MarkExerciseCompletedFn = (
+export type SetExerciseStatusFn = (
   routine: Routine,
   day: DaysOfWeek,
-  exerciseIndex: number
+  exerciseIndex: number,
+  status: WorkoutStatus
 ) => Routine;
 export type AddCommentToSessionFn = (
   routine: Routine,
@@ -187,11 +188,11 @@ export type SearchStatus = "idle" | "loading" | "success" | "error";
 
 export interface RawApiExercise {
   name: string;
-  type: string;      
+  type: string;
   muscle: string;
-  equipment: string;
-  difficulty: string;
-  instructions: string;
+  equipment?: string;
+  difficulty?: string;
+  instructions?: string;
 }
 
 export interface ApiValidationResult {

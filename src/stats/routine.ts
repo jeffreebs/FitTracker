@@ -1,13 +1,11 @@
 import type {
-  Routine,
   DaySession,
   SessionExercise,
-  DaysOfWeek,
   CalculateWeeklyLoadFn,
   GetRestRecommendationFn,
   FindHighestCalorieDayFn,
   GetPendingExercisesFn,
-  MarkExerciseCompletedFn,
+  SetExerciseStatusFn,
   AddCommentToSessionFn,
   AddExerciseToRoutineFn,
 } from "../domain/types";
@@ -78,29 +76,29 @@ export const findHighestCalorieDay: FindHighestCalorieDayFn = (routine) => {
   return best;
 };
 
-// bonus: ejercicios pendientes (no completados) de toda la rutina
 export const getPendingExercises: GetPendingExercisesFn = (routine) => {
   const pending: SessionExercise[] = [];
   for (const session of routine.sessions) {
     for (const exercise of session.exercises) {
-      if (!exercise.completed) pending.push(exercise);
+      if (exercise.status === "pending") pending.push(exercise);
     }
   }
   return pending;
 };
 
 
-export const markExerciseCompleted: MarkExerciseCompletedFn = (
+export const setExerciseStatus: SetExerciseStatusFn = (
   routine,
   day,
-  exerciseIndex
+  exerciseIndex,
+  status
 ) => {
   const newSessions = routine.sessions.map((session) => {
     if (session.day !== day) return session;
 
     const newExercises = session.exercises.map((exercise, index) => {
       if (index !== exerciseIndex) return exercise;
-      return { ...exercise, completed: !exercise.completed };
+      return { ...exercise, status };
     });
 
     return { ...session, exercises: newExercises };

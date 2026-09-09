@@ -1,11 +1,10 @@
 import type {
-  CategorizedExercise,
+
   CardioExercise,
   StrengthExercise,
   FlexibilityExercise,
   ExerciseCategory,
   RawApiExercise,
-  ApiValidationResult,
   IsCardioExerciseFn,
   IsStrengthExerciseFn,
   IsFlexibilityExerciseFn,

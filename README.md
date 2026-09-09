@@ -27,10 +27,10 @@ Plataforma en desarrollo para el registro y análisis de entrenamientos. Este do
 ### Construcción de rutina semanal
 
 - Se elige un ejercicio del catálogo y un día de la semana, y se arma una sesión con ese ejercicio.
-- Cada ejercicio dentro de una sesión tiene un estado `completed`, que se puede alternar desde la UI.
+- Cada ejercicio dentro de una sesión tiene un estado (`pending`, `completed` o `skipped`, tipo `WorkoutStatus`), seleccionable desde la UI — no es un simple sí/no, distingue explícitamente un ejercicio saltado de uno pendiente.
 - Cada día puede tener un comentario general sobre esa sesión.
 - Cálculo de carga semanal (minutos y calorías totales, desglosados por categoría) y recomendación automática de descanso o de agregar más entrenamiento.
-- Bonus: día de mayor gasto calórico y lista de ejercicios pendientes (no completados).
+- Bonus: día de mayor gasto calórico y lista de ejercicios pendientes (`status: "pending"`).
 
 ### Vista del instructor
 
@@ -38,10 +38,11 @@ Plataforma en desarrollo para el registro y análisis de entrenamientos. Este do
 
 ### Búsqueda de ejercicios en una API externa (Sprint 3)
 
+- Componente independiente (`ExerciseSearch`) con su propio estado y flujo de carga/éxito/error, separado del resto de la lógica de `App`.
 - Se puede buscar ejercicios por grupo muscular contra la API de [api-ninjas.com](https://api-ninjas.com/) (endpoint `/v1/exercises`, hasta 5 resultados por búsqueda).
 - La búsqueda refleja su estado en pantalla: "Buscando...", resultados, o un aviso de error si la fuente externa no responde — sin interrumpir el resto de la app ni perder el catálogo ya cargado.
-- Cada resultado de la API pasa por una validación antes de agregarse al catálogo. Los que no tienen los campos mínimos (nombre, tipo, músculo) se listan aparte como "datos incompletos", nunca se agregan en silencio.
-- Los ejercicios válidos se integran al mismo catálogo local (Sprint 1), así quedan disponibles automáticamente para construir rutinas y aparecer en los reportes.
+- Cada resultado de la API pasa por una validación antes de mostrarse como agregable. Los que no tienen los campos mínimos (nombre, tipo, músculo) se listan aparte como "datos incompletos", nunca se agregan en silencio.
+- Los resultados válidos no se agregan al catálogo automáticamente en cero: cada uno abre un formulario propio, según su categoría, para que el usuario complete los datos reales (duración, calorías, peso/series/poses) antes de confirmarlo. Recién ahí pasa a formar parte del catálogo local (Sprint 1), disponible para construir rutinas y aparecer en los reportes.
 
 ### Reporte unificado (Sprint 3)
 
@@ -52,12 +53,12 @@ Plataforma en desarrollo para el registro y análisis de entrenamientos. Este do
 El dominio está modelado con `interface` para todas las entidades, y `type` solo para uniones de literales y firmas de función:
 
 - `Person` es la base compartida por cualquier persona del sistema (nombre, edad, email). `FitTrackerUser` e `Instructor` la extienden con `extends`.
-- Los ejercicios dentro de una sesión (`SessionExercise`) son una unión discriminada por categoría: cardio, fuerza y flexibilidad guardan sus propios datos, y todos comparten nombre, duración, estado `completed` y calorías quemadas.
+- Los ejercicios dentro de una sesión (`SessionExercise`) son una unión discriminada por categoría: cardio, fuerza y flexibilidad guardan sus propios datos, y todos comparten nombre, duración, `status` (`WorkoutStatus`) y calorías quemadas.
 - Una `DaySession` agrupa los ejercicios de un día y puede tener un comentario general. Una `Routine` agrupa las sesiones bajo un nombre y una fecha de inicio.
 - `WorkoutStatus` (`pending` | `completed` | `skipped`) y `SearchStatus` (`idle` | `loading` | `success` | `error`) son uniones de literales, no texto libre.
 - Las funciones de cálculo y validación tienen su firma definida como `type` en `domain/types.ts` antes de implementarse.
 - Las funciones que modifican una rutina son inmutables: construyen copias nuevas con `map()` y spread, nunca modifican el objeto original.
-- Ningún resultado de la API se trata como confiable por defecto: llega tipado como `unknown` y solo se convierte en `CategorizedExercise` después de pasar por un type guard (`isRawApiExercise`) que comprueba sus campos uno por uno. No se usa `as` en ningún punto del código para forzar un tipo.
+- Ningún resultado de la API se trata como confiable por defecto: llega tipado como `unknown` y solo se convierte en `CategorizedExercise` después de pasar por un type guard (`isRawApiExercise`) que comprueba exactamente los campos que la interfaz `RawApiExercise` declara como obligatorios (`name`, `type`, `muscle`) — el resto son opcionales porque el resto del código no los usa. No se usa `as` en ningún punto del código para forzar un tipo.
 - No se usa `any` en ningún punto del código.
 
 ## Requisitos previos
@@ -97,12 +98,18 @@ npm run dev
 
 Por defecto queda en `http://localhost:5173/` (o el puerto que muestre la terminal).
 
-## Verificación de tipos
+## Verificación de tipos y build
 
-El proyecto usa `strict: true`. Para chequear que no haya errores de tipos:
+El proyecto usa `strict: true` y `tsconfig.json` con project references (`tsconfig.app.json` / `tsconfig.node.json`). Por eso, para compilar de verdad el proyecto completo, el comando correcto es:
 
 ```bash
-npx tsc --noEmit
+npx tsc -b
+```
+
+`npx tsc --noEmit` sin la bandera `-b` no revisa ningún archivo en este proyecto porque el `tsconfig.json` raíz solo declara referencias, no `include`. El script `npm run build` (que corre `tsc -b && vite build`) es el que se usa como validación real antes de cualquier entrega.
+
+```bash
+npm run build
 ```
 
 ## Estructura del proyecto
@@ -115,13 +122,15 @@ src/
 │   └── exerciseApi.ts     # Llamada a la API externa de api-ninjas.com
 ├── validation/
 │   └── exerciseValidation.ts  # Type guards y validación de ejercicios provenientes de la API
+├── components/
+│   └── ExerciseSearch.tsx # Búsqueda en la API, formulario de completado de datos, y confirmación al catálogo
 ├── stats/
 │   ├── calculations.ts   # Cálculo de calorías, ritmo y duración
 │   ├── catalog.ts        # describeExercise, descripción según categoría
 │   ├── summary.ts        # Resumen comparativo del registro simple
 │   ├── routine.ts        # Carga semanal, recomendación de descanso y actualizaciones inmutables de la rutina
 │   └── report.ts         # Reporte unificado por categoría
-└── App.tsx                # Perfil, catálogo, registro simple, construcción de rutina, búsqueda en la API, reporte y vista de instructor
+└── App.tsx                # Perfil, catálogo, registro simple, construcción de rutina, reporte y vista de instructor
 ```
 
 ## Notas
@@ -134,5 +143,5 @@ src/
 
 - **Sprint 0**: modelo de dominio base, registro de perfil y de ejercicios desde la UI, cálculo de calorías/ritmo/promedios, formateo de duraciones, resumen comparativo, día con más calorías quemadas.
 - **Sprint 1**: catálogo de ejercicios por categoría con tipos discriminados, formulario dinámico por categoría, catálogo agrupado con totales, perfil de usuario con membresía.
-- **Sprint 2**: contratos de comportamiento con interfaces (`Person`, `FitTrackerUser`, `Instructor`), construcción de rutina semanal por sesiones, ejercicios completados/pendientes, comentarios por día, carga semanal, recomendación de descanso, vista del instructor, día de mayor gasto calórico y lista de pendientes.
-- **Sprint 3**: identificación de tipo de ejercicio en tiempo de ejecución sin `as`, búsqueda de ejercicios en la API de api-ninjas.com, validación de datos externos antes de integrarlos al catálogo, estados de workout (`WorkoutStatus`) y de búsqueda (`SearchStatus`) como uniones de literales, y reporte unificado combinando ejercicios locales y externos.
+- **Sprint 2**: contratos de comportamiento con interfaces (`Person`, `FitTrackerUser`, `Instructor`), construcción de rutina semanal por sesiones, comentarios por día, carga semanal, recomendación de descanso, vista del instructor, día de mayor gasto calórico y lista de pendientes.
+- **Sprint 3**: identificación de tipo de ejercicio en tiempo de ejecución sin `as`, búsqueda de ejercicios en la API de api-ninjas.com en su propio componente, validación de datos externos antes de integrarlos al catálogo (con formulario de datos reales, nunca en cero), estado de ejercicio de 3 valores (`WorkoutStatus`) en vez de booleano, y reporte unificado combinando ejercicios locales y externos.
