@@ -20,7 +20,7 @@ function ExerciseSearch({ totalCatalogCount, onAddExercise }: ExerciseSearchProp
   const [pendingResults, setPendingResults] = useState<CategorizedExercise[]>([]);
   const [invalidResults, setInvalidResults] = useState<InvalidResult[]>([]);
 
-  const [addedIds, setAddedIds] = useState<string[]>([]);
+    const [addedIds, setAddedIds] = useState<number[]>([]);
 
   const handleSearch = async (): Promise<void> => {
     if (!muscleQuery.trim()) return;
@@ -60,7 +60,7 @@ function ExerciseSearch({ totalCatalogCount, onAddExercise }: ExerciseSearchProp
   };
 
 
-  const updatePendingResult = (id: string, updated: CategorizedExercise): void => {
+    const updatePendingResult = (id: number, updated: CategorizedExercise): void => {
     setPendingResults((prev) => prev.map((ex) => (ex.id === id ? updated : ex)));
   };
 

@@ -1,5 +1,4 @@
 import type {
-
   CardioExercise,
   StrengthExercise,
   FlexibilityExercise,
@@ -13,6 +12,8 @@ import type {
   ValidateApiExerciseFn,
 } from "../domain/types";
 
+import { generateId } from "../store/generateId";
+
 export const isCardioExercise: IsCardioExerciseFn = (
   exercise
 ): exercise is CardioExercise => exercise.category === "cardio";
@@ -25,7 +26,6 @@ export const isFlexibilityExercise: IsFlexibilityExerciseFn = (
   exercise
 ): exercise is FlexibilityExercise => exercise.category === "flexibility";
 
-
 export const isRawApiExercise: IsRawApiExerciseFn = (
   value
 ): value is RawApiExercise => {
@@ -35,10 +35,8 @@ export const isRawApiExercise: IsRawApiExerciseFn = (
   const hasType = "type" in value && typeof value.type === "string" && value.type.trim() !== "";
   const hasMuscle = "muscle" in value && typeof value.muscle === "string" && value.muscle.trim() !== "";
 
-
   return hasName && hasType && hasMuscle;
 };
-
 
 function mapApiTypeToCategory(apiType: string): ExerciseCategory {
   const normalized = apiType.toLowerCase();
@@ -47,14 +45,14 @@ function mapApiTypeToCategory(apiType: string): ExerciseCategory {
   return "strength";
 }
 
-
 export const convertApiExercise: ConvertApiExerciseFn = (raw) => {
   const category = mapApiTypeToCategory(raw.type);
 
   if (category === "cardio") {
     return {
       category: "cardio",
-      id: crypto.randomUUID(),
+      id: generateId(),
+      source: "api",
       name: raw.name,
       duration: 0,
       caloriesPerMinute: 0,
@@ -67,7 +65,8 @@ export const convertApiExercise: ConvertApiExerciseFn = (raw) => {
   if (category === "flexibility") {
     return {
       category: "flexibility",
-      id: crypto.randomUUID(),
+      id: generateId(),
+      source: "api",
       name: raw.name,
       duration: 0,
       caloriesPerMinute: 0,
@@ -77,7 +76,8 @@ export const convertApiExercise: ConvertApiExerciseFn = (raw) => {
 
   return {
     category: "strength",
-    id: crypto.randomUUID(),
+    id: generateId(),
+    source: "api",
     name: raw.name,
     duration: 0,
     caloriesPerMinute: 0,
@@ -87,10 +87,8 @@ export const convertApiExercise: ConvertApiExerciseFn = (raw) => {
   };
 };
 
-
 export const validateApiExercise: ValidateApiExerciseFn = (value) => {
   if (!isRawApiExercise(value)) {
-
     let invalidName = "Ejercicio sin nombre";
     if (typeof value === "object" && value !== null && "name" in value && typeof value.name === "string") {
       invalidName = value.name;

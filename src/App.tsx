@@ -1,15 +1,18 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import './App.css'
-import type { ExperienceLevel, User, Exercise, DaysOfWeek, RoutineEntry, WeeklyRoutine, CategorizedExercise, ExerciseCategory, CardioExercise, StrengthExercise, FlexibilityExercise, Membership, Routine, SessionExercise, Instructor } from './domain/types'
+import type { ExperienceLevel, User, Exercise, DaysOfWeek, RoutineEntry, WeeklyRoutine, CategorizedExercise, ExerciseCategory, CardioExercise, StrengthExercise, FlexibilityExercise, Membership, Routine, SessionExercise, Instructor,FitTrackerUser } from './domain/types'
 import { calculateTotalCalories, calculateAverageCaloriesPerTrainedDay, formatDuration, calculatePace } from './stats/calculations'
 import { calculateComparisonSummary } from './stats/summary'
 import { describeExercise } from './stats/catalog'
 import {calculateWeeklyLoad,getRestRecommendation,findHighestCalorieDay,getPendingExercises,setExerciseStatus,addCommentToSession,addExerciseToRoutine,
 } from './stats/routine'
+import { generateId } from './store/generateId'
+import { useEntityStore } from './store/useEntityStore'
 
 import type { WorkoutStatus } from './domain/types'
 import { generateUnifiedReport } from './stats/report'
 import ExerciseSearch from './components/ExerciseSearch'
+import Dashboard from './components/Dashboard'
 
 function App() {
 
@@ -17,7 +20,8 @@ function App() {
 
   const [draftCardio, setDraftCardio] = useState<CardioExercise>({
     category: "cardio",
-    id: "",
+    id: 0,
+    source: "local",
     name: "",
     duration: 0,
     caloriesPerMinute: 0,
@@ -28,7 +32,8 @@ function App() {
 
   const [draftStrength, setDraftStrength] = useState<StrengthExercise>({
     category: "strength",
-    id: "",
+    id: 0,
+    source: "local",
     name: "",
     duration: 0,
     caloriesPerMinute: 0,
@@ -39,14 +44,23 @@ function App() {
 
   const [draftFlexibility, setDraftFlexibility] = useState<FlexibilityExercise>({
     category: "flexibility",
-    id: "",
+    id: 0,
+    source: "local",
     name: "",
     duration: 0,
     caloriesPerMinute: 0,
     poses: 0,
   });
 
-  const [catalogExercises, setCatalogExercises] = useState<CategorizedExercise[]>([]);
+  const catalogStore = useEntityStore<CategorizedExercise>();
+  const catalogExercises = catalogStore.items;
+  const userStore = useEntityStore<FitTrackerUser>();
+
+  const [recentActivity, setRecentActivity] = useState<string[]>([]);
+
+  const logActivity = (message: string): void => {
+    setRecentActivity((prev) => [message, ...prev].slice(0, 10));
+  };
 
   const [userProfile, setUserProfile] = useState<User>({
     name: "",
@@ -76,50 +90,93 @@ function App() {
   });
 
   const [routineDay, setRoutineDay] = useState<DaysOfWeek>("monday");
-  const [selectedCatalogExerciseId, setSelectedCatalogExerciseId] = useState<string>("");
+  const [selectedCatalogExerciseId, setSelectedCatalogExerciseId] = useState<number>(0);
   const [sessionComment, setSessionComment] = useState<string>("");
   const [commentDay, setCommentDay] = useState<DaysOfWeek>("monday");
 
-  const exampleInstructor: Instructor = {
+    // Datos de ejemplo del instructor (sin usuarios adentro — los
+  // usuarios ahora viven en userStore, la única fuente de verdad).
+  const exampleInstructor: Omit<Instructor, "assignedUsers"> = {
     name: "Sofía Ramírez",
     age: 35,
     email: "sofia.ramirez@fittracker.com",
-    assignedUsers: [
-      {
-        name: "Ana García",
-        age: 27,
-        email: "ana.garcia@example.com",
-        level: "intermediate",
-        routine: {
-          name: "Full Body Plan",
-          startDate: "2026-08-24",
-          sessions: [
-            {
-              day: "monday",
-              exercises: [
-                { category: "cardio", name: "Cycling", duration: 40, status: "completed", caloriesBurned: 350 },
-                { category: "strength", name: "Squats", duration: 30, status: "completed", weightLifted: 60, caloriesBurned: 210 },
-              ],
-            },
-            {
-              day: "wednesday",
-              exercises: [
-                { category: "flexibility", name: "Stretching", duration: 20, status: "completed", comments: "Relajante", caloriesBurned: 60 },
-                { category: "strength", name: "Deadlift", duration: 40, status: "completed", weightLifted: 70, caloriesBurned: 320 },
-              ],
-            },
-            {
-              day: "friday",
-              exercises: [
-                { category: "cardio", name: "Running", duration: 50, status: "completed", caloriesBurned: 500 },
-              ],
-              comment: "Buena semana en general",
-            },
-          ],
-        },
-      },
-    ],
   };
+
+  // Puebla el almacén de usuarios UNA SOLA VEZ, al montar el
+  // componente. El useRef (seeded) evita que se agreguen duplicados
+  // si el componente se vuelve a renderizar — sin él, cada render
+  // intentaría agregar a Carlos y Ana otra vez.
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (seeded.current) return;
+    seeded.current = true;
+
+    userStore.add({
+      id: 1,
+      name: "Carlos Mendoza",
+      age: 32,
+      email: "carlos.mendoza@example.com",
+      level: "advanced",
+      routine: {
+        name: "Strength & Cardio Plan",
+        startDate: "2026-08-24",
+        sessions: [
+          {
+            day: "monday",
+            exercises: [
+              { category: "flexibility", name: "Yoga Flow", duration: 20, status: "completed", caloriesBurned: 60 },
+              { category: "strength", name: "Bench Press", duration: 30, status: "completed", weightLifted: 80, caloriesBurned: 240 },
+              { category: "cardio", name: "Running", duration: 45, status: "completed", caloriesBurned: 468 },
+            ],
+            comment: "Día exigente pero lo completé bien",
+          },
+          {
+            day: "friday",
+            exercises: [
+              { category: "strength", name: "Deadlift", duration: 40, status: "skipped", weightLifted: 100, caloriesBurned: 280 },
+            ],
+            comment: "Me faltó energía, quedó pendiente",
+          },
+        ],
+      },
+    });
+
+    userStore.add({
+      id: 2,
+      name: "Ana García",
+      age: 27,
+      email: "ana.garcia@example.com",
+      level: "intermediate",
+      routine: {
+        name: "Full Body Plan",
+        startDate: "2026-08-24",
+        sessions: [
+          {
+            day: "monday",
+            exercises: [
+              { category: "cardio", name: "Cycling", duration: 40, status: "completed", caloriesBurned: 350 },
+              { category: "strength", name: "Squats", duration: 30, status: "completed", weightLifted: 60, caloriesBurned: 210 },
+            ],
+          },
+          {
+            day: "wednesday",
+            exercises: [
+              { category: "flexibility", name: "Stretching", duration: 20, status: "completed", comments: "Relajante", caloriesBurned: 60 },
+              { category: "strength", name: "Deadlift", duration: 40, status: "completed", weightLifted: 70, caloriesBurned: 320 },
+            ],
+          },
+          {
+            day: "friday",
+            exercises: [
+              { category: "cardio", name: "Running", duration: 50, status: "completed", caloriesBurned: 500 },
+            ],
+            comment: "Buena semana en general",
+          },
+        ],
+      },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const currentRoutine: WeeklyRoutine = {
     name: "Mi rutina semanal",
@@ -136,23 +193,24 @@ function App() {
   };
 
   const handleAddToCatalog = (): void => {
-    if (selectedCategory === "cardio") {
-      const pace = calculatePace(draftCardio.duration, draftCardio.distanceKm) ?? 0;
-      const newCardio: CardioExercise = { ...draftCardio, id: crypto.randomUUID(), pace };
-      setCatalogExercises([...catalogExercises, newCardio]);
-      setDraftCardio({ category: "cardio", id: "", name: "", duration: 0, caloriesPerMinute: 0, distanceKm: 0, pace: 0, heartRateZone: "moderate" });
-    }
+      if (selectedCategory === "cardio") {
+    const pace = calculatePace(draftCardio.duration, draftCardio.distanceKm) ?? 0;
+    const newCardio: CardioExercise = { ...draftCardio, id: generateId(), source: "local", pace };
+    catalogStore.add(newCardio);
+    logActivity(`✅ ${newCardio.name} agregado al catálogo`);
+    setDraftCardio({ category: "cardio", id: 0, source: "local", name: "", duration: 0, caloriesPerMinute: 0, distanceKm: 0, pace: 0, heartRateZone: "moderate" });
+  }
 
     if (selectedCategory === "strength") {
-      const newStrength: StrengthExercise = { ...draftStrength, id: crypto.randomUUID() };
-      setCatalogExercises([...catalogExercises, newStrength]);
-      setDraftStrength({ category: "strength", id: "", name: "", duration: 0, caloriesPerMinute: 0, sets: 0, repsPerSet: 0, weightKg: 0 });
+      const newStrength: StrengthExercise = { ...draftStrength, id: generateId(), source: "local" };
+      catalogStore.add(newStrength);
+      setDraftStrength({ category: "strength", id: 0, source: "local", name: "", duration: 0, caloriesPerMinute: 0, sets: 0, repsPerSet: 0, weightKg: 0 });
     }
 
     if (selectedCategory === "flexibility") {
-      const newFlexibility: FlexibilityExercise = { ...draftFlexibility, id: crypto.randomUUID() };
-      setCatalogExercises([...catalogExercises, newFlexibility]);
-      setDraftFlexibility({ category: "flexibility", id: "", name: "", duration: 0, caloriesPerMinute: 0, poses: 0 });
+            const newFlexibility: FlexibilityExercise = { ...draftFlexibility, id: generateId(), source: "local" };
+      catalogStore.add(newFlexibility);
+      setDraftFlexibility({ category: "flexibility", id: 0, source: "local", name: "", duration: 0, caloriesPerMinute: 0, poses: 0 });
     }
   };
 
@@ -227,6 +285,12 @@ function App() {
   return (
     <div id="app-container">
       <h1>FitTracker</h1>
+            <Dashboard
+              users={userStore.items}
+              catalogStore={catalogStore}
+              recentActivity={recentActivity}
+              onLogActivity={logActivity}
+            />
 
       <section>
         <h2>Perfil de usuario</h2>
@@ -567,10 +631,10 @@ function App() {
         )}
       </section>
 
-      <ExerciseSearch
-        totalCatalogCount={catalogExercises.length}
-        onAddExercise={(exercise) => setCatalogExercises((prev) => [...prev, exercise])}
-      />
+            <ExerciseSearch
+            totalCatalogCount={catalogExercises.length}
+            onAddExercise={(exercise) => catalogStore.add(exercise)}
+          />
 
       <section>
         <h2>Construir rutina semanal (Sprint 2)</h2>
@@ -578,9 +642,9 @@ function App() {
           <label>Ejercicio del catálogo</label>
           <select
             value={selectedCatalogExerciseId}
-            onChange={(e) => setSelectedCatalogExerciseId(e.target.value)}
+            onChange={(e) => setSelectedCatalogExerciseId(Number(e.target.value))}
           >
-            <option value="">-- Elegí un ejercicio --</option>
+            <option value={0}>-- Elegí un ejercicio --</option>
             {catalogExercises.map((ex) => (
               <option key={ex.id} value={ex.id}>
                 {ex.name} ({ex.category})
@@ -700,15 +764,15 @@ function App() {
         </p>
       </section>
 
-      <section>
+            <section>
         <h2>👨‍🏫 Instructor: {exampleInstructor.name}</h2>
-        {exampleInstructor.assignedUsers.map((user) => {
+        {userStore.items.map((user) => {
           const userLoad = user.routine
             ? calculateWeeklyLoad(user.routine)
             : { totalMinutes: 0, totalCalories: 0, trainedDays: 0, cardioMinutes: 0, strengthMinutes: 0, flexibilityMinutes: 0 };
 
           return (
-            <div key={user.email}>
+            <div key={user.id}>
               <p>{user.name} ({user.level})</p>
               <p>Rutina: {user.routine?.name ?? "Sin rutina asignada"}</p>
               <p>

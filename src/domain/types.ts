@@ -1,4 +1,4 @@
-export type ExerciseId = string;
+export type ExerciseId = number;
 export type UserId = string;
 export type RoutineId = string;
 
@@ -42,10 +42,11 @@ export interface  User {
 }
 
 export type ExerciseCategory = "cardio" | "strength" | "flexibility";
-
+export type ExerciseSource = "local" | "api";
 export interface CardioExercise {
   category: "cardio";
   id: ExerciseId;
+  source: ExerciseSource;
   name: string;
   duration: number;
   caloriesPerMinute: KcalPerMinute;
@@ -57,6 +58,7 @@ export interface CardioExercise {
 export interface StrengthExercise {
   category: "strength";
   id: ExerciseId;
+  source: ExerciseSource;
   name: string;
   duration: number;
   caloriesPerMinute: KcalPerMinute;
@@ -68,6 +70,7 @@ export interface StrengthExercise {
 export interface FlexibilityExercise {
   category: "flexibility";
   id: ExerciseId;
+  source: ExerciseSource;
   name: string;
   duration: number;
   caloriesPerMinute: KcalPerMinute;
@@ -141,6 +144,7 @@ export interface Routine {
 }
 
 export interface FitTrackerUser extends Person {
+  id: number; 
   level: ExperienceLevel;
   routine?: Routine;
 }
@@ -233,3 +237,28 @@ export type FetchExercisesByMuscleFn = (muscle: string) => Promise<unknown[]>;
 
 
 export type GenerateUnifiedReportFn = (exercises: CategorizedExercise[]) => UnifiedReport;
+
+// ============================================================
+// Sprint 4 — Almacén genérico
+// ============================================================
+
+// ---- Contrato mínimo para poder guardarse en el almacén ----
+// Cualquier cosa que se quiera guardar necesita, como mínimo, un id
+// numérico. Es la restricción que impone el sprint.
+export interface Entity {
+  id: number;
+}
+
+// ---- El almacén en sí ----
+// "T extends Entity" es la clave de todo: T puede ser cualquier tipo
+// (User, CategorizedExercise, Routine...), siempre que tenga "id:
+// number". Así el almacén funciona igual para cualquier entidad, sin
+// escribir una versión distinta por cada una.
+export interface Store<T extends Entity> {
+  add: (entity: T) => T;
+  getAll: () => T[];
+  findById: (id: number) => T | undefined;
+  removeById: (id: number) => boolean;
+  updatePartial: (id: number, changes: Partial<T>) => T | undefined;
+  findWhere: (predicate: (entity: T) => boolean) => T[];
+}
