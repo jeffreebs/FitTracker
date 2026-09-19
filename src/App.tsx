@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import './App.css'
-import type { ExperienceLevel, User, Exercise, DaysOfWeek, RoutineEntry, WeeklyRoutine, CategorizedExercise, ExerciseCategory, CardioExercise, StrengthExercise, FlexibilityExercise, Membership, Routine, SessionExercise, Instructor,FitTrackerUser } from './domain/types'
-import { calculateTotalCalories, calculateAverageCaloriesPerTrainedDay, formatDuration, calculatePace } from './stats/calculations'
-import { calculateComparisonSummary } from './stats/summary'
+import type { DaysOfWeek, CategorizedExercise, ExerciseCategory, CardioExercise, StrengthExercise, FlexibilityExercise, Routine, SessionExercise, Instructor, FitTrackerUser } from './domain/types'
+import { calculatePace } from './stats/calculations'
 import { describeExercise } from './stats/catalog'
 import {calculateWeeklyLoad,getRestRecommendation,findHighestCalorieDay,getPendingExercises,setExerciseStatus,addCommentToSession,addExerciseToRoutine,
 } from './stats/routine'
@@ -62,27 +61,7 @@ function App() {
     setRecentActivity((prev) => [message, ...prev].slice(0, 10));
   };
 
-  const [userProfile, setUserProfile] = useState<User>({
-    name: "",
-    age: 0,
-    level: "beginner",
-  });
-
-  const [membership, setMembership] = useState<Membership>({
-    plan: "basic",
-    startDate: "",
-    isActive: true,
-  });
-
-  const [draftExercise, setDraftExercise] = useState<Exercise>({
-    name: "",
-    duration: 0,
-    caloriesPerMinute: 0,
-  });
-  const [draftDay, setDraftDay] = useState<DaysOfWeek>("monday");
-  const [routineEntries, setRoutineEntries] = useState<RoutineEntry[]>([]);
-
-    // ---- Sprint 2: mi rutina semanal ----
+  // ---- Sprint 2: mi rutina semanal ----
   const [myRoutine, setMyRoutine] = useState<Routine>({
     name: "Mi rutina semanal",
     startDate: new Date().toISOString().slice(0, 10),
@@ -94,7 +73,7 @@ function App() {
   const [sessionComment, setSessionComment] = useState<string>("");
   const [commentDay, setCommentDay] = useState<DaysOfWeek>("monday");
 
-    // Datos de ejemplo del instructor (sin usuarios adentro — los
+  // Datos de ejemplo del instructor (sin usuarios adentro — los
   // usuarios ahora viven en userStore, la única fuente de verdad).
   const exampleInstructor: Omit<Instructor, "assignedUsers"> = {
     name: "Sofía Ramírez",
@@ -178,38 +157,26 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const currentRoutine: WeeklyRoutine = {
-    name: "Mi rutina semanal",
-    entries: routineEntries,
-  };
-
-  const handleAddExercise = (): void => {
-    const newEntry: RoutineEntry = {
-      day: draftDay,
-      exercise: draftExercise,
-    };
-    setRoutineEntries([...routineEntries, newEntry]);
-    setDraftExercise({ name: "", duration: 0, caloriesPerMinute: 0 });
-  };
-
   const handleAddToCatalog = (): void => {
-      if (selectedCategory === "cardio") {
-    const pace = calculatePace(draftCardio.duration, draftCardio.distanceKm) ?? 0;
-    const newCardio: CardioExercise = { ...draftCardio, id: generateId(), source: "local", pace };
-    catalogStore.add(newCardio);
-    logActivity(`✅ ${newCardio.name} agregado al catálogo`);
-    setDraftCardio({ category: "cardio", id: 0, source: "local", name: "", duration: 0, caloriesPerMinute: 0, distanceKm: 0, pace: 0, heartRateZone: "moderate" });
-  }
+    if (selectedCategory === "cardio") {
+      const pace = calculatePace(draftCardio.duration, draftCardio.distanceKm) ?? 0;
+      const newCardio: CardioExercise = { ...draftCardio, id: generateId(), source: "local", pace };
+      catalogStore.add(newCardio);
+      logActivity(`✅ ${newCardio.name} agregado al catálogo`);
+      setDraftCardio({ category: "cardio", id: 0, source: "local", name: "", duration: 0, caloriesPerMinute: 0, distanceKm: 0, pace: 0, heartRateZone: "moderate" });
+    }
 
     if (selectedCategory === "strength") {
       const newStrength: StrengthExercise = { ...draftStrength, id: generateId(), source: "local" };
       catalogStore.add(newStrength);
+      logActivity(`✅ ${newStrength.name} agregado al catálogo`);
       setDraftStrength({ category: "strength", id: 0, source: "local", name: "", duration: 0, caloriesPerMinute: 0, sets: 0, repsPerSet: 0, weightKg: 0 });
     }
 
     if (selectedCategory === "flexibility") {
-            const newFlexibility: FlexibilityExercise = { ...draftFlexibility, id: generateId(), source: "local" };
+      const newFlexibility: FlexibilityExercise = { ...draftFlexibility, id: generateId(), source: "local" };
       catalogStore.add(newFlexibility);
+      logActivity(`✅ ${newFlexibility.name} agregado al catálogo`);
       setDraftFlexibility({ category: "flexibility", id: 0, source: "local", name: "", duration: 0, caloriesPerMinute: 0, poses: 0 });
     }
   };
@@ -265,9 +232,6 @@ function App() {
   const highestCalorieDay = findHighestCalorieDay(myRoutine);
   const pendingExercises = getPendingExercises(myRoutine);
 
-  const totalCalories = calculateTotalCalories(currentRoutine);
-  const averageCalories = calculateAverageCaloriesPerTrainedDay(currentRoutine);
-  const comparisonSummary = calculateComparisonSummary(currentRoutine);
   const cardioExercises = catalogExercises.filter((ex): ex is CardioExercise => ex.category === "cardio");
   const strengthExercises = catalogExercises.filter((ex): ex is StrengthExercise => ex.category === "strength");
   const flexibilityExercises = catalogExercises.filter((ex): ex is FlexibilityExercise => ex.category === "flexibility");
@@ -285,121 +249,15 @@ function App() {
   return (
     <div id="app-container">
       <h1>FitTracker</h1>
-            <Dashboard
-              users={userStore.items}
-              catalogStore={catalogStore}
-              recentActivity={recentActivity}
-              onLogActivity={logActivity}
-            />
 
-      <section>
-        <h2>Perfil de usuario</h2>
-        <div>
-          <label>Nombre</label>
-          <input
-            type="text"
-            placeholder="Nombre"
-            value={userProfile.name}
-            onChange={(e) => setUserProfile({ ...userProfile, name: e.target.value })}
-          />
-        </div>
-        <div>
-          <label>Edad</label>
-          <input
-            type="number"
-            placeholder="Edad"
-            value={userProfile.age === 0 ? "" : userProfile.age}
-            onChange={(e) => setUserProfile({ ...userProfile, age: Number(e.target.value) })}
-          />
-        </div>
-        <div>
-          <label>Nivel de experiencia</label>
-          <select
-            value={userProfile.level}
-            onChange={(e) => setUserProfile({ ...userProfile, level: e.target.value as ExperienceLevel })}
-          >
-            <option value="beginner">Beginner</option>
-            <option value="intermediate">Intermediate</option>
-            <option value="advanced">Advanced</option>
-          </select>
-        </div>
-        <div>
-          <label>Plan de membresía</label>
-          <select
-            value={membership.plan}
-            onChange={(e) => setMembership({ ...membership, plan: e.target.value as "basic" | "premium" | "elite" })}
-          >
-            <option value="basic">Basic</option>
-            <option value="premium">Premium</option>
-            <option value="elite">Elite</option>
-          </select>
-        </div>
-      </section>
+      <Dashboard
+        users={userStore.items}
+        catalogStore={catalogStore}
+        recentActivity={recentActivity}
+        onLogActivity={logActivity}
+      />
 
-      <section>
-        <h2>Registrar ejercicio</h2>
-        <div>
-          <label>Nombre del ejercicio</label>
-          <input
-            type="text"
-            placeholder="Nombre del ejercicio"
-            value={draftExercise.name}
-            onChange={(e) => setDraftExercise({ ...draftExercise, name: e.target.value })}
-          />
-        </div>
-        <div>
-          <label>Duración (min)</label>
-          <input
-            type="number"
-            placeholder="Duracion (min)"
-            value={draftExercise.duration === 0 ? "" : draftExercise.duration}
-            onChange={(e) => setDraftExercise({ ...draftExercise, duration: Number(e.target.value) })}
-          />
-        </div>
-        <div>
-          <label>Calorías por minuto</label>
-          <input
-            type="number"
-            placeholder="Calorías por minuto"
-            value={draftExercise.caloriesPerMinute === 0 ? "" : draftExercise.caloriesPerMinute}
-            onChange={(e) => setDraftExercise({ ...draftExercise, caloriesPerMinute: Number(e.target.value) })}
-          />
-        </div>
-        <div>
-          <label>Día de la semana</label>
-          <select
-            value={draftDay}
-            onChange={(e) => setDraftDay(e.target.value as DaysOfWeek)}
-          >
-            <option value="monday">Lunes</option>
-            <option value="tuesday">Martes</option>
-            <option value="wednesday">Miércoles</option>
-            <option value="thursday">Jueves</option>
-            <option value="friday">Viernes</option>
-            <option value="saturday">Sábado</option>
-            <option value="sunday">Domingo</option>
-          </select>
-        </div>
-        <div>
-          <label>Distancia en km (opcional)</label>
-          <input
-            type="number"
-            placeholder="Distancia en km (opcional)"
-            value={draftExercise.distanceKm ?? ""}
-            onChange={(e) =>
-              setDraftExercise({
-                ...draftExercise,
-                distanceKm: e.target.value === "" ? undefined : Number(e.target.value),
-              })
-            }
-          />
-        </div>
-        <button type="button" onClick={handleAddExercise}>
-          Agregar ejercicio
-        </button>
-      </section>
-
-      <section>
+      <section id="catalogo">
         <h2>Catálogo de ejercicios (Sprint 1)</h2>
 
         <div>
@@ -557,10 +415,8 @@ function App() {
         </button>
       </section>
 
-      <section>
+      <section id="catalogo-agrupado">
         <h2>Catálogo agrupado por categoría</h2>
-
-        <p>👤 Usuario: {userProfile.name || "Sin nombre"}, Nivel: {userProfile.level} | Membresía: {membership.plan}</p>
 
         <div>
           <h3>🏃 Cardio ({cardioExercises.length} ejercicios, {cardioMinutes} min, {cardioCalories} kcal)</h3>
@@ -592,51 +448,14 @@ function App() {
         <p>Total: {catalogExercises.length} ejercicios</p>
       </section>
 
-      <section>
-        <h2>Ejercicios registrados</h2>
-        <ul>
-          {routineEntries.map((entry, index) => {
-            const pace = entry.exercise
-              ? calculatePace(entry.exercise.duration, entry.exercise.distanceKm)
-              : undefined;
+      <div id="buscar-api">
+        <ExerciseSearch
+          totalCatalogCount={catalogExercises.length}
+          onAddExercise={(exercise) => catalogStore.add(exercise)}
+        />
+      </div>
 
-            return (
-              <li key={index}>
-                {entry.day}: {entry.exercise?.name} — {entry.exercise?.duration} min
-                {pace !== undefined && ` — Ritmo: ${pace} min/km`}
-                {' '}— {entry.exercise?.caloriesPerMinute} cal/min
-                {entry.exercise?.distanceKm !== undefined && ` — ${entry.exercise.distanceKm} km`}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      <section>
-        <h2>Estadísticas</h2>
-        <p>Calorías totales: {totalCalories}</p>
-        <p>Promedio de calorías por día entrenado: {averageCalories.toFixed(2)}</p>
-
-        {comparisonSummary && (
-          <div>
-            <p>
-              Ejercicio de mayor duración: {comparisonSummary.longestExerciseName} (
-              {formatDuration(comparisonSummary.longestDurationMinutes)})
-            </p>
-            <p>
-              Ejercicio con más calorías: {comparisonSummary.mostCaloriesExerciseName} (
-              {comparisonSummary.mostCalories} cal, {comparisonSummary.mostCaloriesPercent}% del total)
-            </p>
-          </div>
-        )}
-      </section>
-
-            <ExerciseSearch
-            totalCatalogCount={catalogExercises.length}
-            onAddExercise={(exercise) => catalogStore.add(exercise)}
-          />
-
-      <section>
+      <section id="construir-rutina">
         <h2>Construir rutina semanal (Sprint 2)</h2>
         <div>
           <label>Ejercicio del catálogo</label>
@@ -691,7 +510,7 @@ function App() {
         </div>
       </section>
 
-      <section>
+      <section id="mi-rutina">
         <h2>👤 Mi rutina: {myRoutine.name}</h2>
         {myRoutine.sessions.length === 0 && <p>Todavía no agregaste ejercicios.</p>}
         {myRoutine.sessions.map((session) => (
@@ -720,7 +539,7 @@ function App() {
         ))}
       </section>
 
-      <section>
+      <section id="carga-semanal">
         <h2>📊 Carga semanal</h2>
         <p>{myWeeklyLoad.totalMinutes} min | {myWeeklyLoad.totalCalories} kcal</p>
         <p>
@@ -742,7 +561,7 @@ function App() {
         </ul>
       </section>
 
-      <section>
+      <section id="reporte">
         <h2>📊 Reporte por Tipo de Ejercicio</h2>
         {unifiedReport.categories.map((catReport) => (
           <div key={catReport.category}>
@@ -764,7 +583,7 @@ function App() {
         </p>
       </section>
 
-            <section>
+      <section id="instructor">
         <h2>👨‍🏫 Instructor: {exampleInstructor.name}</h2>
         {userStore.items.map((user) => {
           const userLoad = user.routine

@@ -1,7 +1,3 @@
-export type ExerciseId = number;
-export type UserId = string;
-export type RoutineId = string;
-
 export type KcalPerMinute = number;
 
 export  type ExperienceLevel = "beginner" | "intermediate" | "advanced";
@@ -43,9 +39,13 @@ export interface  User {
 
 export type ExerciseCategory = "cardio" | "strength" | "flexibility";
 export type ExerciseSource = "local" | "api";
-export interface CardioExercise {
+
+export interface Entity {
+  id: number;
+}
+
+export interface CardioExercise extends Entity {
   category: "cardio";
-  id: ExerciseId;
   source: ExerciseSource;
   name: string;
   duration: number;
@@ -55,9 +55,8 @@ export interface CardioExercise {
   heartRateZone: "low" | "moderate" | "high";
 }
 
-export interface StrengthExercise {
+export interface StrengthExercise extends Entity {
   category: "strength";
-  id: ExerciseId;
   source: ExerciseSource;
   name: string;
   duration: number;
@@ -67,9 +66,8 @@ export interface StrengthExercise {
   weightKg: number;
 }
 
-export interface FlexibilityExercise {
+export interface FlexibilityExercise extends Entity {
   category: "flexibility";
-  id: ExerciseId;
   source: ExerciseSource;
   name: string;
   duration: number;
@@ -84,15 +82,6 @@ export interface Membership {
   startDate: string;
   isActive: boolean;
 }
-
-export interface UserProfile {
-  name: string;
-  age: number;
-  level: ExperienceLevel;
-  id: UserId;
-}
-
-export type FullUser = UserProfile & Membership;
 
 
 // ============================================================
@@ -143,8 +132,7 @@ export interface Routine {
   sessions: DaySession[];
 }
 
-export interface FitTrackerUser extends Person {
-  id: number; 
+export interface FitTrackerUser extends Person, Entity {
   level: ExperienceLevel;
   routine?: Routine;
 }
@@ -241,13 +229,6 @@ export type GenerateUnifiedReportFn = (exercises: CategorizedExercise[]) => Unif
 // ============================================================
 // Sprint 4 — Almacén genérico
 // ============================================================
-
-// ---- Contrato mínimo para poder guardarse en el almacén ----
-// Cualquier cosa que se quiera guardar necesita, como mínimo, un id
-// numérico. Es la restricción que impone el sprint.
-export interface Entity {
-  id: number;
-}
 
 // ---- El almacén en sí ----
 // "T extends Entity" es la clave de todo: T puede ser cualquier tipo

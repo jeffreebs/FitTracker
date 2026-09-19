@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FitTrackerUser, CategorizedExercise, StrengthExercise, ExerciseSource } from '../domain/types';
+import type { FitTrackerUser, CategorizedExercise, StrengthExercise, ExerciseSource, ExerciseCategory } from '../domain/types';
 import { calculateWeeklyLoad, getRestRecommendation } from '../stats/routine';
 import { useEntityStore } from '../store/useEntityStore';
 
@@ -18,12 +18,18 @@ function Dashboard({ users, catalogStore, recentActivity, onLogActivity }: Dashb
   const catalogExercises = catalogStore.items;
 
 
-  const countBySource = (src: ExerciseSource): number =>
-    catalogStore.findWhere((ex) => ex.source === src).length;
-
-  const cardioCount = catalogStore.findWhere((ex) => ex.category === "cardio").length;
-  const strengthCount = catalogStore.findWhere((ex) => ex.category === "strength").length;
-  const flexibilityCount = catalogStore.findWhere((ex) => ex.category === "flexibility").length;
+  
+  const counts = catalogExercises.reduce(
+    (acc, ex) => {
+      acc.bySource[ex.source] += 1;
+      acc.byCategory[ex.category] += 1;
+      return acc;
+    },
+    {
+      bySource: { local: 0, api: 0 } as Record<ExerciseSource, number>,
+      byCategory: { cardio: 0, strength: 0, flexibility: 0 } as Record<ExerciseCategory, number>,
+    }
+  );
 
   const activeRoutines = users.filter((u) => u.routine !== undefined).length;
 
@@ -84,11 +90,22 @@ function Dashboard({ users, catalogStore, recentActivity, onLogActivity }: Dashb
     <section>
       <h2>🏋️ FitTracker, Dashboard</h2>
 
+      <nav aria-label="Navegación de secciones">
+        <a href="#catalogo">Catálogo</a> {" | "}
+        <a href="#catalogo-agrupado">Catálogo agrupado</a> {" | "}
+        <a href="#buscar-api">Buscar en API</a> {" | "}
+        <a href="#construir-rutina">Construir rutina</a> {" | "}
+        <a href="#mi-rutina">Mi rutina</a> {" | "}
+        <a href="#carga-semanal">Carga semanal</a> {" | "}
+        <a href="#reporte">Reporte</a> {" | "}
+        <a href="#instructor">Instructor</a>
+      </nav>
+
             <div>
                 <h3>📦 Estado del sistema</h3>
                 <p>Usuarios: {users.length}</p>
                 <p>
-                Ejercicios en catálogo: {catalogExercises.length} ({countBySource("local")} locales + {countBySource("api")} desde API)
+                Ejercicios en catálogo: {catalogExercises.length} ({counts.bySource.local} locales + {counts.bySource.api} desde API)
                 </p>
                 <p>Rutinas activas: {activeRoutines}</p>
                 <button type="button" onClick={handleExport}>📤 Exportar estado (JSON)</button>
@@ -123,7 +140,7 @@ function Dashboard({ users, catalogStore, recentActivity, onLogActivity }: Dashb
       <div>
         <h3>📊 Catálogo</h3>
         <p>
-          🏃 Cardio: {cardioCount} &nbsp; 💪 Fuerza: {strengthCount} &nbsp; 🧘 Flexibilidad: {flexibilityCount}
+          🏃 Cardio: {counts.byCategory.cardio} &nbsp; 💪 Fuerza: {counts.byCategory.strength} &nbsp; 🧘 Flexibilidad: {counts.byCategory.flexibility}
         </p>
         <ul>
           {catalogExercises.map((ex) => (

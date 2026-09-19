@@ -6,27 +6,29 @@ Plataforma en desarrollo para el registro y análisis de entrenamientos. Este do
 
 ### Dashboard de cierre (Sprint 4)
 
-- Panel principal con el estado global del sistema: usuarios registrados, ejercicios en catálogo (desglosados en locales vs. desde la API), y rutinas activas.
-- Resumen por usuario: rutina asignada, días entrenados, minutos y calorías totales, y la recomendación de descanso (✅ o ⚠️) calculada con las funciones de Sprint 2.
+- Punto de entrada de la aplicación: se renderiza arriba de todo, con un menú de navegación (anchors internos) que lleva directo a cualquier otra sección — catálogo, búsqueda en la API, construcción de rutina, carga semanal, reporte, e instructor.
+- Estado global del sistema: usuarios registrados, ejercicios en catálogo (desglosados en locales vs. desde la API), y rutinas activas.
+- Resumen por usuario: rutina asignada, días entrenados, minutos y calorías totales, y la recomendación de descanso (✅ o ⚠️).
 - Catálogo agrupado por categoría, con acciones directas desde el propio dashboard: actualizar el peso de un ejercicio de fuerza, o eliminarlo del catálogo.
 - Búsqueda de un ejercicio por ID, con manejo explícito de "no encontrado" (nunca revienta la app).
 - Actividad reciente: registro de las últimas acciones (ejercicio agregado, actualizado, eliminado, búsquedas fallidas).
-- Bonus: exportar el estado completo (usuarios + catálogo) como archivo `.json` descargable, con la fecha de exportación.
+- Bonus: exportar el estado completo (usuarios + catálogo) como archivo `.json` descargable.
 
 ### Almacén genérico (Sprint 4)
 
 - Una sola estructura de almacenamiento (`Store<T>` + `createStore<T>()`) reutilizada para usuarios y ejercicios — no hay una implementación separada por entidad.
-- Cualquier entidad que se guarda debe tener un campo `id: number` (contrato `Entity`), impuesto en tiempo de compilación con `T extends Entity`.
-- Operaciones soportadas: agregar, obtener todas (siempre una copia, nunca la referencia interna), buscar por ID (`undefined` si no existe, nunca un error), eliminar por ID, actualizar parcialmente (`Partial<T>`, sin reenviar la entidad completa), y buscar con un criterio personalizado (una función de predicado).
+- Cualquier entidad que se guarda debe cumplir el contrato `Entity` (`id: number`), impuesto en tiempo de compilación con `T extends Entity`. `CardioExercise`, `StrengthExercise`, `FlexibilityExercise` y `FitTrackerUser` extienden `Entity` directamente, dejando explícito en el propio tipo que cumplen lo que el almacén necesita.
+- Operaciones soportadas: agregar, obtener todas (siempre una copia, nunca la referencia interna), buscar por ID (`undefined` si no existe, nunca un error), eliminar por ID, actualizar parcialmente (`Partial<T>`, sin reenviar la entidad completa), y buscar con un criterio personalizado.
 - `useEntityStore`, un hook que envuelve el almacén para usarlo dentro de componentes de React, manteniendo el almacén como única fuente de verdad y usando `useState` solo como espejo para disparar el re-render.
-- Cada ejercicio del catálogo indica su origen (`source: "local" | "api"`), calculado siempre a partir del almacén, nunca con un contador aparte que se pueda desincronizar.
+- Cada ejercicio del catálogo indica su origen (`source: "local" | "api"`), calculado siempre a partir del almacén (con un único recorrido agregado, no una consulta separada por cada conteo), nunca con un contador aparte que se pueda desincronizar.
+- Los ids se generan con un contador numérico simple (`generateId`), sin depender del reloj del sistema — predecible y fácil de testear.
 
 ### Búsqueda de ejercicios en una API externa (Sprint 3)
 
 - Componente independiente (`ExerciseSearch`) con su propio estado y flujo de carga/éxito/error.
 - Búsqueda por grupo muscular contra la API de [api-ninjas.com](https://api-ninjas.com/) (endpoint `/v1/exercises`, hasta 5 resultados por consulta).
 - Cada resultado pasa por una validación antes de mostrarse como agregable; los que no cumplen los campos mínimos (nombre, tipo, músculo) se listan aparte como "datos incompletos".
-- Los resultados válidos no se agregan al catálogo en cero: cada uno abre un formulario propio, según su categoría, para que el usuario complete los datos reales (duración, calorías, peso/series/poses) antes de confirmarlo.
+- Los resultados válidos no se agregan al catálogo en cero: cada uno abre un formulario propio, según su categoría, para que el usuario complete los datos reales antes de confirmarlo.
 
 ### Reporte unificado (Sprint 3)
 
@@ -47,20 +49,15 @@ Plataforma en desarrollo para el registro y análisis de entrenamientos. Este do
 - `describeExercise`: descripción legible de cada ejercicio según su categoría.
 - Catálogo agrupado por categoría, con totales de minutos y calorías.
 
-### Registro simple y perfil de usuario (Sprint 0/1)
-
-- Registro de perfil (nombre, edad, nivel de experiencia, plan de membresía) y de un ejercicio simple por día de la semana.
-- Cálculo de calorías, ritmo (pace), promedio por día entrenado, formateo legible de duraciones, resumen comparativo, y el día con más calorías quemadas.
-
 ## Modelo de datos
 
 El dominio está modelado con `interface` para todas las entidades, y `type` solo para uniones de literales y firmas de función:
 
 - `Entity` es el contrato mínimo para vivir en el almacén (`id: number`). `Store<T extends Entity>` es la interfaz genérica del almacén, reutilizable para cualquier tipo que cumpla ese contrato.
-- `Person` es la base compartida por usuario e instructor (`FitTrackerUser extends Person`, `Instructor extends Person`).
+- `Person` es la base compartida por usuario e instructor (`FitTrackerUser extends Person, Entity`, `Instructor extends Person`).
 - Los ejercicios dentro de una sesión (`SessionExercise`) son una unión discriminada por categoría, con `status` (`WorkoutStatus`) y `caloriesBurned` comunes a las tres.
 - `WorkoutStatus` (`pending` | `completed` | `skipped`) y `SearchStatus` (`idle` | `loading` | `success` | `error`) son uniones de literales, no texto libre.
-- Ningún resultado de la API se trata como confiable por defecto: llega tipado como `unknown` y solo se convierte en `CategorizedExercise` después de pasar por un type guard (`isRawApiExercise`). No se usa `as` en ningún punto del código.
+- Ningún resultado de la API se trata como confiable por defecto: llega tipado como `unknown` y solo se convierte en `CategorizedExercise` después de pasar por un type guard (`isRawApiExercise`). No se usa `as` en ningún punto del código para forzar un tipo de dato no confiable.
 - No se usa `any` en ningún punto del código.
 
 ## Requisitos previos
@@ -119,7 +116,7 @@ npm run build
 ```
 src/
 ├── domain/
-│   └── types.ts          # Todo el modelo de dominio: catálogo, registro simple, contratos de rutina/usuario/instructor, y el almacén genérico
+│   └── types.ts          # Todo el modelo de dominio: catálogo, contratos de rutina/usuario/instructor, y el almacén genérico
 ├── api/
 │   └── exerciseApi.ts     # Llamada a la API externa de api-ninjas.com
 ├── validation/
@@ -127,29 +124,28 @@ src/
 ├── store/
 │   ├── createStore.ts     # El almacén genérico (Store<T>)
 │   ├── useEntityStore.ts  # Hook de React que envuelve el almacén
-│   └── generateId.ts      # Generador de ids numéricos
+│   └── generateId.ts      # Generador de ids numéricos (contador simple)
 ├── components/
 │   ├── ExerciseSearch.tsx # Búsqueda en la API, formulario de completado de datos, y confirmación al catálogo
-│   └── Dashboard.tsx      # Panel de cierre: estado del sistema, usuarios, catálogo, actividad reciente y exportación
+│   └── Dashboard.tsx      # Punto de entrada: navegación, estado del sistema, usuarios, catálogo, actividad reciente y exportación
 ├── stats/
-│   ├── calculations.ts   # Cálculo de calorías, ritmo y duración
 │   ├── catalog.ts        # describeExercise, descripción según categoría
-│   ├── summary.ts        # Resumen comparativo del registro simple
 │   ├── routine.ts        # Carga semanal, recomendación de descanso y actualizaciones inmutables de la rutina
 │   └── report.ts         # Reporte unificado por categoría
-└── App.tsx                # Perfil, catálogo, construcción de rutina, y ensamblaje del Dashboard
+└── App.tsx                # Catálogo, construcción de rutina, y ensamblaje del Dashboard
 ```
 
 ## Notas
 
 - No hay backend propio: los datos viven en el almacén genérico en memoria, salvo la búsqueda de ejercicios, que sí llama a un servicio externo. Al recargar la página, el estado se reinicia.
 - Los usuarios (Carlos Mendoza, Ana García) y el instructor se cargan con datos de ejemplo al iniciar la app, ya que el proyecto todavía no incluye un sistema de login o registro multiusuario.
+- El registro simple de ejercicios y el perfil de usuario suelto del Sprint 0/1 se retiraron en el Sprint 4: esa información quedó duplicada una vez que el Dashboard y el almacén de usuarios se volvieron la fuente de verdad real del sistema.
 - No se usa `any` ni `as` en ningún punto del código.
 
 ## Historial de entregas
 
-- **Sprint 0**: modelo de dominio base, registro de perfil y de ejercicios desde la UI, cálculo de calorías/ritmo/promedios, formateo de duraciones, resumen comparativo, día con más calorías quemadas.
-- **Sprint 1**: catálogo de ejercicios por categoría con tipos discriminados, formulario dinámico por categoría, catálogo agrupado con totales, perfil de usuario con membresía.
+- **Sprint 0**: modelo de dominio base, registro de perfil y de ejercicios desde la UI, cálculo de calorías/ritmo/promedios, resumen comparativo. (Consolidado y retirado en Sprint 4, ver Notas.)
+- **Sprint 1**: catálogo de ejercicios por categoría con tipos discriminados, formulario dinámico por categoría, catálogo agrupado con totales.
 - **Sprint 2**: contratos de comportamiento con interfaces (`Person`, `FitTrackerUser`, `Instructor`), construcción de rutina semanal por sesiones, carga semanal, recomendación de descanso, vista del instructor, día de mayor gasto calórico y lista de pendientes.
 - **Sprint 3**: identificación de tipo de ejercicio en tiempo de ejecución sin `as`, búsqueda de ejercicios en la API de api-ninjas.com, validación de datos externos, estado de ejercicio de 3 valores (`WorkoutStatus`), y reporte unificado.
-- **Sprint 4**: almacén genérico (`Store<T>`) reutilizado para usuarios y ejercicios, hook `useEntityStore` para integrarlo con React, dashboard de cierre con estado global y actividad reciente, y exportación del estado como archivo JSON descargable.
+- **Sprint 4**: almacén genérico (`Store<T>`) reutilizado para usuarios y ejercicios, hook `useEntityStore`, dashboard de cierre con navegación a todas las secciones y actividad reciente, exportación del estado como JSON, y consolidación de la fuente de verdad (retirando el estado suelto y los tipos que quedaron sin uso).
